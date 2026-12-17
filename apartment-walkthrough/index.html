@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>138 West 10th Street 2RW walkthrough</title>
+<meta name="claude:search" content="A first-person 3D walkthrough of apartment 2RW at 138 West 10th Street, built to scale from the listing floor plan. Walk or tap through eight stops, compare each view with the listing photo taken from the same spot, and check room sizes on a live floor plan map. Also called a virtual tour or apartment model.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* Layout: full-bleed 3D view; drafting-style panels float over it at the corners. Single theme by choice. */
+  --ink:#1d2327;
+  --paper:#f6f4ef;
+  --line:#c9c4b8;
+  --muted:#5d666c;
+  --accent:#0f5f8c;      /* drafting blue, same family as the plan's window marks */
+  --flag:#a3541a;        /* estimates and caveats */
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#cfe0ea;color:var(--ink);font:14px/1.45 var(--font-body);overflow:hidden;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+.panel{position:fixed;background:rgba(246,244,239,.94);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(20,30,40,.18)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+#top{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+#top .panel{position:static;pointer-events:auto}
+#head{padding:10px 12px;max-width:300px;min-width:0;flex:0 1 auto}
+#head h1{font-size:15px;font-weight:600;margin:0;text-wrap:balance}
+#head p{margin:2px 0 0;color:var(--muted);font:12px/1.4 var(--font-mono)}
+#room{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+#room b{display:block;font-weight:600}
+#room span{font:12px/1.4 var(--font-mono);color:var(--muted)}
+#room span.est{color:var(--flag)}
+
+#mapbox{padding:6px;flex:none}
+#map{display:block;width:min(46vw,430px);cursor:crosshair;touch-action:none}
+#mapbox small{display:block;font:11px/1.3 var(--font-mono);color:var(--muted);padding:2px 2px 0}
+
+#bar{left:50%;bottom:12px;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#stoprow{display:flex;align-items:center;gap:10px}
+#stoprow .nav{flex:none;width:44px;height:44px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:6px;font-size:20px;line-height:1}
+#stoptext{flex:1;min-width:0}
+#stoptext b{display:block;font-weight:600}
+#stoptext i{font:normal 11px/1.2 var(--font-mono);color:var(--muted)}
+#stopnote{margin:0;color:var(--ink);font-size:13px}
+#tools{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+#tools .chip{flex:none;white-space:nowrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.primary{border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip[hidden]{display:none}
+
+#pad{left:12px;bottom:12px;padding:6px;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:4px;user-select:none;-webkit-user-select:none}
+#pad button{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:16px;touch-action:none}
+#pad button:active{background:var(--accent);color:#fff}
+#pad .f{grid-column:2;grid-row:1}#pad .l{grid-column:1;grid-row:2}#pad .b{grid-column:2;grid-row:2}#pad .r{grid-column:3;grid-row:2}
+@media (max-width:1060px){#pad{bottom:auto;top:54%;left:auto;right:12px;transform:translateY(-50%)}}
+@media (max-width:560px){
+  #head{padding:8px 10px}#head h1{font-size:13px}#head p{font-size:11px}
+  #map{width:50vw}#mapbox small{display:none}
+  #pad{grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,40px)}
+}
+
+#compare{position:fixed;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none}
+#compare.on{display:flex}
+#compare img{max-width:100%;max-height:100%;object-fit:contain}
+#cmpctl{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:8px 12px;display:none;align-items:center;gap:10px;z-index:5;white-space:nowrap}
+#cmpctl.on{display:flex}
+#cmpctl label{font:12px var(--font-mono)}
+
+.modal{position:fixed;inset:0;background:rgba(20,26,30,.55);display:none;z-index:10;padding:16px;overflow:auto}
+.modal.on{display:block}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:6px;max-width:760px;margin:0 auto;padding:18px 20px 22px}
+.sheet header{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:10px}
+.sheet h2{font-size:17px;margin:0;text-wrap:balance}
+.sheet h3{font:500 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
+.sheet h3.est{color:var(--flag)}
+.sheet p,.sheet li{max-width:65ch}
+.sheet ul{margin:0;padding-left:18px}
+.sheet li{margin:3px 0}
+.sheet img{max-width:100%;display:block;border:1px solid var(--line);border-radius:4px;margin:0 0 6px}
+.sheet figure{margin:0 0 14px}
+.sheet figcaption{font:12px var(--font-mono);color:var(--muted)}
+.sheet table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.sheet td,.sheet th{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.sheet th{font:500 12px var(--font-mono);color:var(--muted)}
+.close{border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:6px;padding:6px 12px;flex:none}
+.slider{display:flex;align-items:center;gap:10px;margin-top:6px}
+.slider output{font:13px var(--font-mono);min-width:5ch}
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;background:var(--paper);z-index:20}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the apartment. Drag to look around."></canvas>
+
+<div id="top">
+<div class="panel" id="head">
+  <h1>138 West 10th Street #2RW</h1>
+  <p>West Village · $5,200/mo · avail. 1/15/2027</p>
+  <div id="room"><b id="roomname">Foyer</b><span id="roomdim"></span></div>
+</div>
+
+<div class="panel" id="mapbox">
+  <canvas id="map" aria-label="Floor plan map. Tap a spot to stand there."></canvas>
+  <small>Tap the plan to stand there. South is at left.</small>
+</div>
+</div>
+
+<div class="panel" id="pad" aria-label="Walk">
+  <button class="f" data-k="f" aria-label="Walk forward">▲</button>
+  <button class="l" data-k="l" aria-label="Step left">◀</button>
+  <button class="b" data-k="b" aria-label="Walk back">▼</button>
+  <button class="r" data-k="r" aria-label="Step right">▶</button>
+</div>
+
+<div class="panel" id="bar">
+  <div id="stoprow">
+    <button class="nav" id="prev" aria-label="Previous stop">‹</button>
+    <div id="stoptext"><i id="stopcount"></i><b id="stopname"></b></div>
+    <button class="nav" id="next" aria-label="Next stop">›</button>
+  </div>
+  <p id="stopnote"></p>
+  <div id="tools">
+    <button class="chip primary" id="cmpbtn">Show the listing photo from this spot</button>
+    <button class="chip" id="widebtn" aria-pressed="false">Wide-angle lens</button>
+    <button class="chip" id="furnbtn" aria-pressed="true">Furniture for scale</button>
+    <button class="chip" id="planbtn">Original floor plan</button>
+    <button class="chip" id="bldgbtn">Building photos</button>
+    <button class="chip" id="notebtn">What is measured, what is estimated</button>
+  </div>
+</div>
+
+<div id="compare"><img id="cmpimg" alt="Listing photo taken from this spot"></div>
+<div class="panel" id="cmpctl">
+  <label for="blend">Model</label>
+  <input type="range" id="blend" min="0" max="100" value="100">
+  <label for="blend">Photo</label>
+  <button class="close" id="cmpclose">Close</button>
+</div>
+
+<div class="modal" id="planmodal"><div class="sheet">
+  <header><h2>Floor plan from the listing</h2><button class="close" data-close>Close</button></header>
+  <figure><img src="img/fp.jpg" alt="Listing floor plan for unit 2RW"><figcaption>The 3D model is traced from this drawing. Its own fine print says all measurements are approximate.</figcaption></figure>
+</div></div>
+
+<div class="modal" id="bldgmodal"><div class="sheet">
+  <header><h2>Building photos from the listing</h2><button class="close" data-close>Close</button></header>
+  <figure><img src="img/p9.jpg" alt="Street front of the building" style="max-height:70vh"><figcaption>Street front. The listing calls it a pre-war walk-up.</figcaption></figure>
+  <figure><img src="img/p6.jpg" alt="Roof deck with table and umbrella"><figcaption>Shared roof deck.</figcaption></figure>
+  <figure><img src="img/p7.jpg" alt="Roof deck planters with a clock tower in the distance"><figcaption>Roof deck, clock tower view.</figcaption></figure>
+  <figure><img src="img/p8.jpg" alt="Roof deck seating"><figcaption>Roof deck seating.</figcaption></figure>
+</div></div>
+
+<div class="modal" id="notemodal"><div class="sheet">
+  <header><h2>What is measured and what is estimated</h2><button class="close" data-close>Close</button></header>
+  <h3>Stated on the listing floor plan</h3>
+  <table>
+    <tr><th>Room</th><th>Size on the plan</th><th>Size in this model</th></tr>
+    <tr><td>Living / dining room</td><td>12'4" × 10'</td><td>12'4" × 10'0"</td></tr>
+    <tr><td>Sleeping alcove</td><td>11' × 5'8"</td><td>10'8" × 5'8"</td></tr>
+    <tr><td>Kitchen</td><td>5' × 7'</td><td>4'6" × 7'8" wall to wall</td></tr>
+  </table>
+  <p>The wall layout, doors, windows, closets and fixtures are traced from the plan drawing. The drawing was scaled so the living room and the alcove depth match their stated sizes exactly; the other two stated numbers then land within a few inches, as shown.</p>
+  <h3 class="est">Scaled from the drawing, not stated anywhere</h3>
+  <ul>
+    <li>Hall between living room and foyer: about 3'2" wide at the wet bar, about 2'9" beside the pantry.</li>
+    <li>Foyer: about 3'3" wide.</li>
+    <li>Bath: about 4'5" × 7'8", plus a shower about 4'3" × 3'.</li>
+    <li>Bed bay of the alcove (the part past the angled window): about 6'8" long on the drawing. A queen mattress is 6'8" long, so treat a queen as a tight fit to confirm, not a given.</li>
+  </ul>
+  <h3 class="est">Estimated by eye from the photos</h3>
+  <ul>
+    <li>Ceiling height. The listing says "high ceilings" and gives no number. Change it here:
+      <div class="slider"><input type="range" id="ceil" min="8.5" max="11.5" step="0.25" value="10"><output id="ceilout" for="ceil">10'0"</output></div></li>
+    <li>Window sill and head heights, cabinet and counter heights, mantel size, radiator position.</li>
+    <li>Colors and finishes. They are simplified stand-ins for what the photos show.</li>
+  </ul>
+  <h3 class="est">Not in the model at all</h3>
+  <ul>
+    <li>Square footage. The listing does not give one.</li>
+    <li>What the windows look out on, light at different hours, noise, smells, and condition.</li>
+    <li>The inside of the bath. The listing has one photo taken through its door and none from inside.</li>
+    <li>Stairs, hallway and the route up to the unit.</li>
+  </ul>
+  <h3>About the furniture</h3>
+  <p>The queen bed (60 × 80 in) and sofa (72 × 36 in) are there only to judge scale. They are not part of the rental. The listing photos are staged and shot with a wide lens, which makes rooms look larger. Use the wide-angle switch to see the difference.</p>
+</div></div>
+
+<div id="err"><p>This device could not start the 3D view. Open the floor plan and photos from the listing instead.</p></div>
+
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ---------- plan coordinates ----------
+   All geometry is entered in floor-plan pixels (the listing image is 1035 x 800)
+   and converted to feet. SX and SZ were chosen so the living room measures
+   12'4" x 10'0" and the alcove depth 5'8", the sizes printed on the plan. */
+const SX = 25.0, SZ = 24.35, OX = 53.5, OY = 254;
+const fx = px => (px - OX) / SX, fz = py => (py - OY) / SZ;
+const EYE = 5.4;
+let H = 10;                      // ceiling height in feet: an estimate, adjustable
+
+const canvas = document.getElementById('view');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:true}); }
+catch (e) { document.getElementById('err').style.display = 'flex'; throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe0ea);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d4cc, 0.74));
+scene.add(new THREE.AmbientLight(0xffffff, 0.22));
+const sun = new THREE.DirectionalLight(0xffffff, 0.34); sun.position.set(-8, 9, 5); scene.add(sun);
+
+/* ---------- textures drawn on canvas ---------- */
+function tex(w, h, draw){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8; return t;
+}
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const woodTex = tex(512, 512, (g, w, h) => {
+  const tones = ['#d3b68f','#cbab82','#dabf9b','#c7a57b','#d6ba94','#c4a37c','#dcc3a0','#ceb089'];
+  for (let i = 0; i < 8; i++){
+    let x = -rnd() * 200;
+    while (x < w){
+      const len = 180 + rnd() * 260;
+      g.fillStyle = tones[Math.floor(rnd() * tones.length)];
+      g.fillRect(x, i * 64, len, 64);
+      g.fillStyle = 'rgba(90,60,30,.35)'; g.fillRect(x + len - 1, i * 64, 1.5, 64);
+      x += len;
+    }
+    g.fillStyle = 'rgba(90,60,30,.4)'; g.fillRect(0, i * 64, w, 1.5);
+  }
+  for (let i = 0; i < 900; i++){
+    g.fillStyle = 'rgba(80,50,20,' + (0.04 + rnd() * 0.08) + ')';
+    g.fillRect(rnd() * w, rnd() * h, 10 + rnd() * 50, 1);
+  }
+});
+function brickTex(base, mortar){
+  return tex(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    g.fillStyle = mortar;
+    for (let r = 0; r < 12; r++){
+      g.fillRect(0, r * h / 12, w, 2);
+      for (let c = 0; c < 4; c++) g.fillRect(c * 64 + (r % 2 ? 32 : 0), r * h / 12, 2, h / 12);
+    }
+  });
+}
+const brickW = brickTex('#f3f1ec', '#dcd8cf'), brickP = brickTex('#dca08c', '#c48572');
+const tileW = tex(128, 128, (g, w, h) => {
+  g.fillStyle = '#f7f7f5'; g.fillRect(0, 0, w, h); g.fillStyle = '#d5d5d2';
+  for (let i = 0; i < 4; i++){ g.fillRect(0, i * 32, w, 2); g.fillRect(i * 32, 0, 2, h); }
+});
+const hexTex = tex(70, 120, (g) => {
+  g.fillStyle = '#3b3b3f'; g.fillRect(0, 0, 70, 120); g.fillStyle = '#19191b';
+  [[0,0],[70,0],[35,60],[0,120],[70,120]].forEach(([cx, cy]) => {
+    g.beginPath();
+    for (let i = 0; i < 6; i++){
+      const a = Math.PI / 6 + i * Math.PI / 3;
+      g.lineTo(cx + Math.cos(a) * 38.5, cy + Math.sin(a) * 38);
+    }
+    g.closePath(); g.fill();
+  });
+});
+function doorTex(doors){
+  return tex(512, 512, (g, w, h) => {
+    g.fillStyle = '#d8ccbc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#a99c8b'; g.fillRect(0, h * 0.27, w, 2);
+    const dw = w / doors;
+    for (let i = 0; i <= doors; i++) g.fillRect(i * dw - 1, 0, 2, h);
+    g.fillStyle = '#6f6558';
+    for (let i = 0; i < doors; i++){
+      const side = i % 2 ? 0.14 : 0.86;
+      g.beginPath(); g.arc(i * dw + dw * side, h * 0.52, 7, 0, 7); g.fill();
+      g.beginPath(); g.arc(i * dw + dw * side, h * 0.22, 7, 0, 7); g.fill();
+    }
+  });
+}
+const marbleTex = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8d9299'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60; i++){
+    g.strokeStyle = 'rgba(' + (rnd() > .5 ? '225,228,232' : '70,75,82') + ',' + (0.15 + rnd() * 0.3) + ')';
+    g.lineWidth = 0.6 + rnd() * 2; g.beginPath();
+    const y = rnd() * h; g.moveTo(0, y); g.bezierCurveTo(w * .3, y + rnd() * 30, w * .6, y - rnd() * 30, w, y + rnd() * 20); g.stroke();
+  }
+});
+
+const L = (color, map) => new THREE.MeshLambertMaterial(map ? {color: color || 0xffffff, map} : {color});
+const M = {
+  wall: L(0xf5f3ee), ceil: L(0xfbfaf7), trim: L(0xffffff),
+  brickW: L(0xffffff, brickW), brickP: L(0xffffff, brickP), tileW: L(0xffffff, tileW),
+  closet4: L(0xffffff, doorTex(4)), closet2: L(0xffffff, doorTex(2)), beige: L(0xd8ccbc),
+  charcoal: L(0x3a3d40), stone: L(0x2b2c2e), blue: L(0x2d5560), marble: L(0xffffff, marbleTex),
+  white: L(0xfafafa), black: L(0x18181a), steel: L(0x9da1a4), door: L(0xe9e6df), wood: L(0xb98d5a),
+  linen: L(0xe9e3d8), sofa: L(0x6f7f86),
+  glass: new THREE.MeshBasicMaterial({color:0xbfe2ee, transparent:true, opacity:0.22, side:THREE.DoubleSide, depthWrite:false})
+};
+
+/* ---------- builders ---------- */
+let world, furniture, colliders, furnColliders, mapWalls, mapCabs, mapWins, mapFurn;
+function box(x0, y0, x1, y1, h0, h1, mat, opt){
+  opt = opt || {};
+  const w = (x1 - x0) / SX, d = (y1 - y0) / SZ, h = h1 - h0;
+  let m = mat;
+  if (mat.map && opt.rep !== false){
+    m = mat.clone(); m.map = mat.map.clone(); m.map.needsUpdate = true;
+    const r = opt.rep || [Math.max(w, d) / 2.67, h / 2.67];
+    m.map.repeat.set(r[0], r[1]);
+  }
+  if (opt.front) m = [M.beige, M.beige, M.beige, M.beige, M.beige, m];
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(fx(x0) + w / 2, h0 + h / 2, fz(y0) + d / 2);
+  (opt.group || world).add(mesh);
+  if (opt.solid) (opt.group === furniture ? furnColliders : colliders).push([fx(x0), fz(y0), fx(x1), fz(y1)]);
+  if (opt.map) opt.map.push([x0, y0, x1, y1]);
+  return mesh;
+}
+const wall = (x0, y0, x1, y1, mat) => box(x0, y0, x1, y1, 0, H, mat || M.wall, {solid:true, map:mapWalls});
+const cab  = (x0, y0, x1, y1, h0, h1, mat, opt) => box(x0, y0, x1, y1, h0, h1, mat, Object.assign({solid:true, map:mapCabs}, opt));
+const prop = (x0, y0, x1, y1, h0, h1, mat, opt) => box(x0, y0, x1, y1, h0, h1, mat, opt);
+/* window in an axis-aligned wall: wall below the sill and above the head, glass and bars between */
+function win(x0, y0, x1, y1, sill, head, mat, cols, rows){
+  box(x0, y0, x1, y1, 0, sill, mat || M.wall, {solid:true, map:mapWalls});
+  box(x0, y0, x1, y1, head, H, mat || M.wall);
+  mapWins.push([x0, y0, x1, y1]);
+  const alongY = (y1 - y0) > (x1 - x0);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, t = 1.2;
+  if (alongY) box(cx - 0.5, y0, cx + 0.5, y1, sill, head, M.glass, {rep:false});
+  else        box(x0, cy - 0.5, x1, cy + 0.5, sill, head, M.glass, {rep:false});
+  for (let i = 0; i <= cols; i++){
+    if (alongY){ const y = y0 + (y1 - y0) * i / cols; box(cx - 2, y - t, cx + 2, y + t, sill, head, M.trim); }
+    else       { const x = x0 + (x1 - x0) * i / cols; box(x - t, cy - 2, x + t, cy + 2, sill, head, M.trim); }
+  }
+  for (let j = 0; j <= rows; j++){
+    const hh = sill + (head - sill) * j / rows;
+    if (alongY) box(cx - 2, y0, cx + 2, y1, hh - 0.05, hh + 0.05, M.trim);
+    else        box(x0, cy - 2, x1, cy + 2, hh - 0.05, hh + 0.05, M.trim);
+  }
+}
+/* the angled exterior wall beside the alcove, inner face from A to B */
+const DA = [fx(535), fz(254)], DB = [fx(645), fz(310)];
+function diag(t0, t1, h0, h1, mat, thick){
+  const ax = DA[0] + (DB[0] - DA[0]) * t0, az = DA[1] + (DB[1] - DA[1]) * t0;
+  const bx = DA[0] + (DB[0] - DA[0]) * t1, bz = DA[1] + (DB[1] - DA[1]) * t1;
+  const len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, h1 - h0, thick), mat);
+  const nx = Math.sin(ang), nz = -Math.cos(ang);       // outward (north-east) normal
+  m.position.set((ax + bx) / 2 + nx * thick / 2, (h0 + h1) / 2, (az + bz) / 2 + nz * thick / 2);
+  m.rotation.y = -ang; world.add(m);
+}
+
+function build(){
+  if (world) scene.remove(world);
+  world = new THREE.Group(); furniture = new THREE.Group(); world.add(furniture);
+  colliders = []; furnColliders = []; mapWalls = []; mapCabs = []; mapWins = []; mapFurn = [];
+
+  // floor, ceiling, beams
+  const floorW = (1000 - 36) / SX, floorD = (545 - 236) / SZ;
+  const wm = L(0xffffff, woodTex.clone()); wm.map.needsUpdate = true; wm.map.repeat.set(floorW / 4, floorD / 4);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorW, floorD), wm);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(fx(36) + floorW / 2, 0, fz(236) + floorD / 2); world.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(floorW, floorD), M.ceil);
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(fx(36) + floorW / 2, H, fz(236) + floorD / 2); world.add(ceil);
+  for (let x = 72; x < 990; x += 34) box(x - 2.5, 240, x + 2.5, 505, H - 0.42, H - 0.001, M.ceil);
+
+  // --- living room ---
+  wall(39, 240, 53.5, 267, M.brickW); win(39, 267, 53.5, 335, 2.3, 7.4, M.brickW, 1, 2);
+  wall(39, 335, 53.5, 422, M.brickW); win(39, 422, 53.5, 490, 2.3, 7.4, M.brickW, 1, 2);
+  wall(39, 490, 53.5, 505, M.brickW);
+  wall(39, 240, 377, 254); wall(377, 240, 545, 254, M.brickW);
+  wall(155, 254, 280, 267);                                   // chimney breast
+  prop(175, 267, 190, 272, 0, 3.75, M.marble); prop(243, 267, 258, 272, 0, 3.75, M.marble);
+  prop(175, 267, 258, 272, 2.85, 3.75, M.marble); prop(170, 267, 263, 276, 3.75, 3.9, M.marble);
+  prop(168, 267, 265, 292, 0, 0.03, M.black);                 // hearth
+  prop(290, 255, 338, 262, 0.25, 2.2, M.white); prop(288, 254, 340, 263, 2.2, 2.3, M.wood);  // radiator
+  wall(39, 497.5, 165, 505);
+  cab(165, 497.5, 348, 537, 0, H, M.closet4, {rep:[1, 1], front:true});   // two closets
+  wall(348, 497.5, 354, 537);
+  // wet bar
+  box(354, 531, 439, 537, 0, H, M.blue, {solid:true, map:mapWalls});
+  cab(354, 499, 439, 531, 0, 2.95, M.beige); prop(354, 498, 439, 531, 2.95, 3.07, M.white);
+  prop(404, 506, 432, 526, 3.07, 3.085, M.steel);
+  prop(354, 517, 439, 531, 5.0, 5.08, M.blue); prop(354, 517, 439, 531, 6.2, 6.28, M.blue);
+  cab(439, 486, 540, 540, 0, H, M.closet2, {rep:[1, 1], front:true});     // pantry and refrigerator wall
+  wall(540, 497.5, 563, 505);
+  cab(563, 498.5, 627, 504, 0, 6.8, M.door); box(563, 497.5, 627, 505, 6.8, H, M.wall);   // entry door
+  wall(627, 497.5, 879, 505);
+
+  // --- sleeping alcove ---
+  wall(362, 254, 377, 270); win(362, 270, 377, 398, 3.8, 7.5, M.wall, 2, 3); wall(362, 398, 377, 420);
+  wall(397, 254, 520, 267, M.brickW);
+  wall(377, 405, 400, 420); win(400, 405, 525, 420, 3.4, 7.5, M.wall, 3, 3); wall(525, 405, 545, 420);
+  wall(545, 345, 563, 420);
+  const dm = M.brickW.clone(); dm.map = brickW.clone(); dm.map.needsUpdate = true; dm.map.repeat.set(0.6, H / 2.67);
+  diag(0, 0.2, 0, H, dm, 0.56); diag(0.72, 1, 0, H, dm, 0.56);
+  diag(0.2, 0.72, 0, 2.6, dm, 0.56); diag(0.2, 0.72, 7.4, H, dm, 0.56);
+  diag(0.2, 0.72, 2.6, 7.4, M.glass, 0.04); diag(0.2, 0.72, 4.95, 5.05, M.trim, 0.16);
+  diag(0.2, 0.215, 2.6, 7.4, M.trim, 0.16); diag(0.705, 0.72, 2.6, 7.4, M.trim, 0.16);
+  wall(645, 297, 650, 362);
+  wall(563, 355, 573, 362); wall(637, 355, 645, 362);
+  // French doors, drawn open into the alcove as on the plan
+  [[573, 575], [635, 637]].forEach(([a, b]) => {
+    const dh = Math.min(H - 0.4, 9);
+    prop(a, 331, b, 357, 0.6, dh, M.glass, {rep:false});
+    prop(a - 0.5, 328, b + 0.5, 331, 0, dh, M.trim); prop(a - 0.5, 357, b + 0.5, 360, 0, dh, M.trim);
+    prop(a - 0.5, 328, b + 0.5, 360, 0, 0.6, M.trim); prop(a - 0.5, 328, b + 0.5, 360, dh - 0.15, dh, M.trim);
+    for (let j = 1; j < 5; j++){ const hh = 0.6 + (dh - 0.75) * j / 5; prop(a - 0.5, 331, b + 0.5, 357, hh - 0.04, hh + 0.04, M.trim); }
+  });
+
+  // --- kitchen ---
+  wall(645, 297, 769, 310, M.brickW);
+  cab(650, 310, 763, 367, 0, 2.95, M.charcoal); prop(649, 310, 763, 369, 2.95, 3.08, M.stone);
+  prop(708, 322, 757, 358, 3.08, 3.09, M.black);              // sink
+  prop(650, 310, 722, 322, 4.6, 4.68, M.wood);                // open shelf
+  cab(650, 448, 763, 497.5, 0, 2.95, M.charcoal); prop(649, 446, 763, 497.5, 2.95, 3.08, M.stone);
+  prop(724, 456, 760, 490, 3.08, 3.09, M.black);              // cooktop
+  prop(724, 447, 760, 448, 1.0, 2.6, M.steel);                // oven front
+  prop(715, 462, 763, 497.5, 5.6, 7.2, M.charcoal);           // hood
+  wall(763, 310, 769, 367); box(763, 367, 769, 448, 7.0, H, M.wall); wall(763, 448, 769, 497.5);
+
+  // --- bath ---
+  wall(769, 297, 895, 310);
+  wall(879, 310, 895, 327, M.brickP); win(879, 327, 895, 390, 3.0, 7.2, M.brickP, 1, 2); wall(879, 390, 895, 400, M.brickP);
+  wall(879, 400, 932, 418, M.tileW); win(932, 400, 978, 418, 4.6, 6.8, M.tileW, 1, 1); wall(978, 400, 997, 418, M.tileW);
+  wall(990, 418, 997, 490, M.tileW); wall(879, 490, 997, 505, M.tileW);
+  prop(879, 418, 883, 490, 0, 0.3, M.tileW);                  // shower curb
+  cab(769, 310, 805, 365, 0, H, M.white);                     // linen closet
+  cab(832, 311, 864, 328, 0, 2.5, M.white); cab(836, 328, 860, 366, 0, 1.35, M.white);   // toilet
+  wall(848, 448, 854, 497.5);
+  cab(769, 458, 848, 497.5, 0, 2.8, M.white); prop(790, 466, 830, 492, 2.8, 2.81, M.steel);  // vanity
+  [[769, 310, 879, 497.5], [879, 418, 990, 490]].forEach(([a, b, c, d]) => {
+    const w = (c - a) / SX, dd = (d - b) / SZ, hm = L(0xffffff, hexTex.clone());
+    hm.map.needsUpdate = true; hm.map.repeat.set(w / 0.45, dd / 0.77);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, dd), hm);
+    p.rotation.x = -Math.PI / 2; p.position.set(fx(a) + w / 2, 0.012, fz(b) + dd / 2); world.add(p);
+  });
+
+  // --- furniture for scale (not part of the rental) ---
+  const F = {group: furniture, solid: true, map: mapFurn};
+  box(378, 268, 544.5, 389.75, 0, 0.9, M.wood, F);            // queen: 80 in long, 60 in wide
+  box(378, 268, 544.5, 389.75, 0.9, 1.75, M.linen, {group: furniture});
+  box(381, 276, 400, 325, 1.75, 2.15, M.white, {group: furniture});
+  box(381, 333, 400, 382, 1.75, 2.15, M.white, {group: furniture});
+  box(56, 302, 131, 448, 0, 1.45, M.sofa, F);                 // sofa: 72 in long, 36 in deep
+  box(56, 302, 70, 448, 1.45, 2.7, M.sofa, {group: furniture});
+  box(56, 302, 131, 313, 1.45, 2.0, M.sofa, {group: furniture});
+  box(56, 437, 131, 448, 1.45, 2.0, M.sofa, {group: furniture});
+  furniture.visible = showFurniture;
+  scene.add(world);
+}
+
+/* ---------- movement ---------- */
+let showFurniture = true;
+const R = 0.55;
+function free(x, z){
+  const hit = c => x > c[0] - R && x < c[2] + R && z > c[1] - R && z < c[3] + R;
+  if (colliders.some(hit)) return false;
+  if (showFurniture && furnColliders.some(hit)) return false;
+  // angled wall: stay on the room side
+  const ex = DB[0] - DA[0], ez = DB[1] - DA[1], len = Math.hypot(ex, ez);
+  const t = ((x - DA[0]) * ex + (z - DA[1]) * ez) / (len * len);
+  if (t > -0.1 && t < 1.1){
+    const side = ((x - DA[0]) * ez - (z - DA[1]) * ex) / len;   // positive on the outside
+    if (side > -R) return false;
+  }
+  return x > fx(53.5) && x < fx(990) && z > fz(254) && z < fz(497.5);
+}
+const pos = {x: 0, z: 0}; let yaw = 0, pitch = 0;
+let anim = null;
+const keys = {};
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const STOPS = [
+  {name:'Front door', at:[596, 476], look:[604, 340],
+   note:'You step into the foyer. The French doors to the sleeping alcove are straight ahead, the kitchen is to your right, and the hall to the living room is to your left.'},
+  {name:'Kitchen, toward the bath', at:[668, 407], look:[880, 404], photo:'img/p3.jpg',
+   note:'Galley kitchen: sink and dishwasher on the left, cooktop and oven on the right. The pocket door ahead opens to the bath.'},
+  {name:'Bath', at:[806, 418], look:[940, 452],
+   note:'Shower ahead to the right, vanity behind you on the right, toilet and linen closet to the left. The listing has no photo from inside, so finishes here are a guess.'},
+  {name:'Kitchen, down the hall', at:[748, 407], look:[60, 452], photo:'img/p2.jpg',
+   note:'From the kitchen you can see the whole length of the apartment to the living room windows.'},
+  {name:'Sleeping alcove', at:[606, 316], look:[377, 336], tilt:-0.3, photo:'img/p5.jpg',
+   note:'You are just inside the French doors. The bed bay runs from here to the glass panel on the living room side. Brick wall on the right, glass onto the hall on the left.'},
+  {name:'Hall and wet bar', at:[520, 454], look:[330, 478],
+   note:'The hall runs past the pantry and refrigerator wall and the wet bar, then opens into the living room.'},
+  {name:'Living room, toward the windows', at:[310, 442], look:[60, 345], photo:'img/p1.jpg',
+   note:'Two south-facing windows, the fireplace mantel on the right, and a wall of closets on the left.'},
+  {name:'Living room, looking back', at:[118, 300], look:[470, 468], photo:'img/p4.jpg',
+   note:'Looking back toward the entry: the glass panel into the alcove, the wet bar down the hall, and the closet wall on the right.'}
+];
+let stop = 0;
+function yawTo(ax, az, tx, tz){ return Math.atan2(-(tx - ax), -(tz - az)); }
+function goStop(i, instant){
+  stop = (i + STOPS.length) % STOPS.length;
+  const s = STOPS[stop], tx = fx(s.at[0]), tz = fz(s.at[1]);
+  const ty = yawTo(tx, tz, fx(s.look[0]), fz(s.look[1]));
+  const tp = s.tilt || 0;
+  if (instant || reduce){ pos.x = tx; pos.z = tz; yaw = ty; pitch = tp; anim = null; }
+  else {
+    let dy = ty - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    anim = {t: 0, x0: pos.x, z0: pos.z, y0: yaw, p0: pitch, x1: tx, z1: tz, dy, p1: tp};
+  }
+  document.getElementById('stopname').textContent = s.name;
+  document.getElementById('stopcount').textContent = 'Stop ' + (stop + 1) + ' of ' + STOPS.length;
+  document.getElementById('stopnote').textContent = s.note;
+  document.getElementById('cmpbtn').hidden = !s.photo;
+  closeCompare();
+}
+
+function step(dt){
+  if (anim){
+    anim.t = Math.min(1, anim.t + dt / 0.9);
+    const e = anim.t < .5 ? 2 * anim.t * anim.t : 1 - Math.pow(-2 * anim.t + 2, 2) / 2;
+    pos.x = anim.x0 + (anim.x1 - anim.x0) * e; pos.z = anim.z0 + (anim.z1 - anim.z0) * e;
+    yaw = anim.y0 + anim.dy * e; pitch = anim.p0 + (anim.p1 - anim.p0) * e;
+    if (anim.t >= 1) anim = null;
+    return;
+  }
+  let f = 0, s = 0, turn = 0;
+  if (keys.KeyW || keys.ArrowUp || keys.f) f += 1;
+  if (keys.KeyS || keys.ArrowDown || keys.b) f -= 1;
+  if (keys.KeyA || keys.l) s -= 1;
+  if (keys.KeyD || keys.r) s += 1;
+  if (keys.ArrowLeft) turn += 1;
+  if (keys.ArrowRight) turn -= 1;
+  yaw += turn * 1.8 * dt;
+  if (f || s){
+    const sp = 4.2 * dt;
+    const dx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * sp;
+    const dz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * sp;
+    if (free(pos.x + dx, pos.z)) pos.x += dx;
+    if (free(pos.x, pos.z + dz)) pos.z += dz;
+  }
+}
+
+/* ---------- room readout ---------- */
+function roomAt(px, py){
+  if (px < 362) return ['Living / dining room', '12\'4" × 10\' (stated on plan)', false];
+  if ((px < 563 && py < 405) || (px < 648 && py < 360)) return ['Sleeping alcove', '11\' × 5\'8" (stated on plan)', false];
+  if (px < 563) return ['Hall and wet bar', 'about 3\'2" wide (scaled from drawing)', true];
+  if (px < 650) return ['Foyer', 'about 3\'3" wide (scaled from drawing)', true];
+  if (px < 766) return ['Kitchen', '5\' × 7\' (stated on plan)', false];
+  if (px > 879 && py > 418) return ['Shower', 'about 4\'3" × 3\' (scaled from drawing)', true];
+  return ['Bath', 'about 4\'5" × 7\'8" (scaled from drawing)', true];
+}
+
+/* ---------- floor plan map ---------- */
+const map = document.getElementById('map'), mg = map.getContext('2d');
+const MB = {x0: 30, y0: 228, x1: 1005, y1: 548};
+let mscale = 1;
+function sizeMap(){
+  const w = map.clientWidth, h = Math.round(w * (MB.y1 - MB.y0) / (MB.x1 - MB.x0));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  map.style.height = h + 'px'; map.width = w * dpr; map.height = h * dpr;
+  mscale = map.width / (MB.x1 - MB.x0);
+}
+function drawMap(){
+  const g = mg, s = mscale, X = x => (x - MB.x0) * s, Y = y => (y - MB.y0) * s;
+  g.clearRect(0, 0, map.width, map.height);
+  const rects = (list, color) => { g.fillStyle = color; list.forEach(r => g.fillRect(X(r[0]), Y(r[1]), (r[2] - r[0]) * s, (r[3] - r[1]) * s)); };
+  if (showFurniture) rects(mapFurn, '#d9d2c2');
+  rects(mapCabs, '#b9b2a3'); rects(mapWalls, '#1d2327'); rects(mapWins, '#4fa3c4');
+  g.strokeStyle = '#1d2327'; g.lineWidth = 5 * s; g.beginPath(); g.moveTo(X(538), Y(247)); g.lineTo(X(648), Y(303)); g.stroke();
+  g.strokeStyle = '#4fa3c4'; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(X(560), Y(258)); g.lineTo(X(617), Y(287)); g.stroke();
+  g.fillStyle = '#5d666c'; g.font = '500 ' + Math.max(9, 11 * s) + 'px "IBM Plex Mono", monospace'; g.textAlign = 'center';
+  [['LIVING', 208, 385], ['ALCOVE', 460, 345], ['KIT', 706, 412], ['BATH', 822, 412]].forEach(([t, x, y]) => g.fillText(t, X(x), Y(y)));
+  // stops
+  STOPS.forEach((st, i) => {
+    g.beginPath(); g.arc(X(st.at[0]), Y(st.at[1]), Math.max(2.5, 4 * s), 0, 7);
+    g.fillStyle = i === stop ? '#0f5f8c' : 'rgba(15,95,140,.35)'; g.fill();
+  });
+  // you
+  const px = pos.x * SX + OX, py = pos.z * SZ + OY, cx = X(px), cy = Y(py);
+  const half = THREE.MathUtils.degToRad(hfov() / 2), len = 60 * s;
+  g.fillStyle = 'rgba(163,84,26,.25)'; g.beginPath(); g.moveTo(cx, cy);
+  for (let a = -half; a <= half + 0.01; a += half / 6) g.lineTo(cx - Math.sin(yaw + a) * len, cy - Math.cos(yaw + a) * len);
+  g.closePath(); g.fill();
+  g.fillStyle = '#a3541a'; g.beginPath(); g.arc(cx, cy, Math.max(3.5, 5 * s), 0, 7); g.fill();
+}
+map.addEventListener('pointerdown', e => {
+  const r = map.getBoundingClientRect();
+  const px = MB.x0 + (e.clientX - r.left) / r.width * (MB.x1 - MB.x0);
+  const py = MB.y0 + (e.clientY - r.top) / r.height * (MB.y1 - MB.y0);
+  if (free(fx(px), fz(py))){ anim = null; pos.x = fx(px); pos.z = fz(py); closeCompare(); }
+});
+
+/* ---------- lens ---------- */
+let wide = false;
+function hfov(){
+  const v = THREE.MathUtils.degToRad(camera.fov);
+  return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(v / 2) * camera.aspect));
+}
+function setLens(){
+  const a = camera.aspect;
+  if (a >= 1.2) camera.fov = wide ? 76 : 58;
+  else {                                   // portrait: hold the horizontal angle instead
+    const h = THREE.MathUtils.degToRad(wide ? 96 : 66);
+    camera.fov = Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(h / 2) / a)));
+  }
+  camera.updateProjectionMatrix();
+}
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; setLens(); sizeMap();
+}
+window.addEventListener('resize', resize);
+
+/* ---------- input ---------- */
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); anim = null; });
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  yaw += (e.clientX - drag.x) * 0.0045; pitch += (e.clientY - drag.y) * 0.0035;
+  pitch = Math.max(-1.1, Math.min(1.1, pitch));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+['pointerup', 'pointercancel'].forEach(t => canvas.addEventListener(t, () => drag = null));
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  keys[e.code] = true;
+  if (e.code.startsWith('Arrow') || 'KeyW KeyA KeyS KeyD'.includes(e.code)) { anim = null; e.preventDefault(); }
+  if (e.code === 'Escape') { closeCompare(); document.querySelectorAll('.modal.on').forEach(m => m.classList.remove('on')); }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+document.querySelectorAll('#pad button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { keys[k] = true; anim = null; b.setPointerCapture(e.pointerId); e.preventDefault(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => keys[k] = false));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.getElementById('prev').onclick = () => goStop(stop - 1);
+document.getElementById('next').onclick = () => goStop(stop + 1);
+
+/* ---------- compare with listing photo ---------- */
+const cmp = document.getElementById('compare'), cmpctl = document.getElementById('cmpctl'), cmpimg = document.getElementById('cmpimg'), blend = document.getElementById('blend');
+function closeCompare(){ cmp.classList.remove('on'); cmpctl.classList.remove('on'); }
+document.getElementById('cmpbtn').onclick = () => {
+  const s = STOPS[stop]; if (!s.photo) return;
+  goStop(stop, true);
+  cmpimg.src = s.photo; blend.value = 100; cmpimg.style.opacity = 1;
+  cmp.classList.add('on'); cmpctl.classList.add('on');
+};
+blend.addEventListener('input', () => cmpimg.style.opacity = blend.value / 100);
+document.getElementById('cmpclose').onclick = closeCompare;
+
+/* ---------- toggles and sheets ---------- */
+const widebtn = document.getElementById('widebtn'), furnbtn = document.getElementById('furnbtn');
+widebtn.onclick = () => { wide = !wide; widebtn.setAttribute('aria-pressed', wide); setLens(); };
+furnbtn.onclick = () => { showFurniture = !showFurniture; furnbtn.setAttribute('aria-pressed', showFurniture); furniture.visible = showFurniture; };
+[['planbtn', 'planmodal'], ['bldgbtn', 'bldgmodal'], ['notebtn', 'notemodal']].forEach(([b, m]) =>
+  document.getElementById(b).onclick = () => document.getElementById(m).classList.add('on'));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => {
+  if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('on');
+}));
+const ceilIn = document.getElementById('ceil'), ceilOut = document.getElementById('ceilout');
+ceilIn.addEventListener('input', () => {
+  H = parseFloat(ceilIn.value);
+  const ft = Math.floor(H), inch = Math.round((H - ft) * 12);
+  ceilOut.textContent = ft + "'" + inch + '"';
+  build();
+});
+
+/* ---------- run ---------- */
+build(); resize(); goStop(0, true);
+const roomname = document.getElementById('roomname'), roomdim = document.getElementById('roomdim');
+let last = performance.now(), lastRoom = '';
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  step(dt);
+  camera.position.set(pos.x, EYE, pos.z); camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+  drawMap();
+  const r = roomAt(pos.x * SX + OX, pos.z * SZ + OY);
+  if (r[0] !== lastRoom){ lastRoom = r[0]; roomname.textContent = r[0]; roomdim.textContent = r[1]; roomdim.className = r[2] ? 'est' : ''; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
